@@ -13,28 +13,23 @@
       nixpkgs,
       flake-utils,
     }:
-    # Provides outputs for common systems (x86_64-linux, aarch64-linux, etc.)
     flake-utils.lib.eachDefaultSystem (
       system:
       let
-        # Import nixpkgs for the host system
         pkgs = import nixpkgs { inherit system; };
 
-        # Define the cross-compilation package set for riscv64-linux
-        riscvPkgs = pkgs.pkgsCross.riscv64;
-
+        riscvToolchain = pkgs.pkgsCross.riscv64.stdenv.cc;
       in
       {
         # Defines a development shell named 'default'
-        devShells.default = riscvPkgs.mkShell {
-          # Packages needed on the host machine to build the kernel.
-          # The RISC-V toolchain itself is provided by `riscvPkgs`.
-          nativeBuildInputs = with pkgs; [
+        devShells.default = pkgs.mkShell {
+          buildInputs = with pkgs; [
             # Standard build tools
             gnumake
 
             # Kernel-specific dependencies
             ncurses # For `make menuconfig`
+            pkg-config
             bison
             dpkg
             flex
@@ -44,6 +39,8 @@
             kmod
             rsync
             ubootTools # Provides `mkimage`
+
+            riscvToolchain
           ];
 
           # This hook runs automatically when you enter the shell via `nix develop`
@@ -53,9 +50,7 @@
 
             # Set environment variables for the kernel's build system
             export ARCH=riscv
-            export CROSS_COMPILE=${riscvPkgs.stdenv.cc.targetPrefix}
-            export HOSTCFLAGS="-I${pkgs.openssl.dev}/include"
-            export HOSTLDFLAGS="-L${pkgs.openssl.out}/lib"
+            export CROSS_COMPILE=${riscvToolchain.targetPrefix}
 
             echo "  ARCH           = $ARCH"
             echo "  CROSS_COMPILE  = $CROSS_COMPILE"
